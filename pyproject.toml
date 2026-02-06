@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-sg-resolution-picker"
 description = "A powerful resolution picker node for ComfyUI with auto-snapping, aspect ratio locking, and megapixels scaling."
-version = "1.0.0"
+version = "1.1.0"
 license = { file = "LICENSE" }
 dependencies = []
 
