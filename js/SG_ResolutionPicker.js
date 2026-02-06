@@ -12,6 +12,41 @@ app.registerExtension({
             const enableTargetResWidget = node.widgets.find(w => w.name === "enable_target_resolution");
             const enableARWidget = node.widgets.find(w => w.name === "enable_aspect_ratio");
             const pickClosestARWidget = node.widgets.find(w => w.name === "pick_closest_ar");
+            const customARWidget = node.widgets.find(w => w.name === "custom_aspect_ratios");
+            const arWidget = node.widgets.find(w => w.name === "aspect_ratio");
+
+            // Store original aspect ratio values
+            const defaultARValues = arWidget ? [...arWidget.options.values] : [];
+
+            const updateAspectRatioDropdown = () => {
+                if (!arWidget || !customARWidget) return;
+
+                const customValue = customARWidget.value;
+                let newValues = defaultARValues;
+
+                if (customValue && customValue.trim()) {
+                    newValues = customValue.split(",").map(x => x.trim()).filter(x => x !== "");
+                }
+
+                if (newValues.length > 0) {
+                    arWidget.options.values = newValues;
+                    // If current value is not in new list, pick the first one
+                    if (!newValues.includes(arWidget.value)) {
+                        arWidget.value = newValues[0];
+                    }
+                }
+            };
+
+            if (customARWidget) {
+                const oldCallback = customARWidget.callback;
+                customARWidget.callback = function (v) {
+                    if (oldCallback) oldCallback.apply(this, arguments);
+                    updateAspectRatioDropdown();
+                };
+            }
+
+            // Initial sync
+            setTimeout(() => updateAspectRatioDropdown(), 10);
 
             const isActive = (n) => n.mode !== MODE_NEVER && n.mode !== MODE_BYPASS;
 
@@ -37,6 +72,7 @@ app.registerExtension({
                 const targetMPWidget = node.widgets.find(w => w.name === "target_resolution");
                 const arWidget = node.widgets.find(w => w.name === "aspect_ratio");
                 const pickClosestActualWidget = node.widgets.find(w => w.name === "pick_closest_ar");
+                const customARWidget = node.widgets.find(w => w.name === "custom_aspect_ratios");
 
                 if (widthWidget && heightWidget) {
                     let width = widthWidget.value;
@@ -65,7 +101,8 @@ app.registerExtension({
                                 do_scale: finalScale,
                                 do_snap: finalSnap,
                                 do_ar: finalAR,
-                                pick_closest_ar: pickClosestActualWidget ? pickClosestActualWidget.value : false
+                                pick_closest_ar: pickClosestActualWidget ? pickClosestActualWidget.value : false,
+                                custom_aspect_ratios: customARWidget ? customARWidget.value : ""
                             }),
                             headers: {
                                 "Content-Type": "application/json"

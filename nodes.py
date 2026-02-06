@@ -53,7 +53,7 @@ def snap_resolution(width, height, snap):
     
     return int(snap_w), int(snap_h)
 
-def find_closest_aspect_ratio(width, height):
+def find_closest_aspect_ratio(width, height, ar_list=None):
     if height == 0:
         return 1.0, "1:1"
     
@@ -62,7 +62,10 @@ def find_closest_aspect_ratio(width, height):
     closest_name = "1:1"
     min_diff = float("inf")
     
-    for ar_str in ASPECT_RATIOS:
+    # Use provided list or default
+    ratios_to_check = ar_list if ar_list and len(ar_list) > 0 else ASPECT_RATIOS
+    
+    for ar_str in ratios_to_check:
         ratio = parse_aspect_ratio(ar_str)
         diff = abs(current_ratio - ratio)
         if diff < min_diff:
@@ -72,13 +75,18 @@ def find_closest_aspect_ratio(width, height):
             
     return closest_ratio, closest_name
 
-def apply_resolution_logic(width, height, snap, enable_snap, target_res, enable_target_res, aspect_ratio="1:1", enable_aspect_ratio=False, pick_closest_ar=False):
+def apply_resolution_logic(width, height, snap, enable_snap, target_res, enable_target_res, aspect_ratio="1:1", enable_aspect_ratio=False, pick_closest_ar=False, custom_aspect_ratios=""):
     w, h = width, height
     ar_name = aspect_ratio
     
+    # Parse custom aspect ratios if provided
+    ar_list = []
+    if custom_aspect_ratios and custom_aspect_ratios.strip():
+        ar_list = [x.strip() for x in custom_aspect_ratios.split(",") if x.strip()]
+
     if enable_aspect_ratio:
         if pick_closest_ar:
-            ratio, ar_name = find_closest_aspect_ratio(w, h)
+            ratio, ar_name = find_closest_aspect_ratio(w, h, ar_list)
         else:
             ratio = parse_aspect_ratio(aspect_ratio)
         # Force height based on width and ratio
@@ -103,9 +111,10 @@ async def api_process_resolution(request):
     do_snap = json_data.get("do_snap", False)
     do_ar = json_data.get("do_ar", False)
     pick_closest_ar = json_data.get("pick_closest_ar", False)
+    custom_aspect_ratios = json_data.get("custom_aspect_ratios", "")
     
     if width is not None and height is not None:
-        w, h, ar = apply_resolution_logic(width, height, snap, do_snap, target_mp, do_scale, aspect_ratio, do_ar, pick_closest_ar)
+        w, h, ar = apply_resolution_logic(width, height, snap, do_snap, target_mp, do_scale, aspect_ratio, do_ar, pick_closest_ar, custom_aspect_ratios)
         return web.json_response({"width": w, "height": h, "aspect_ratio": ar})
     return web.Response(status=400)
 
@@ -129,6 +138,7 @@ class SG_ResolutionPicker:
             },
             "optional": {
                 "image": ("IMAGE",),
+                "custom_aspect_ratios": ("STRING", {"default": ""}),
             }
         }
 
@@ -137,13 +147,13 @@ class SG_ResolutionPicker:
     FUNCTION = "get_resolution"
     CATEGORY = "SGNodes/Utilities"
 
-    def get_resolution(self, width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar, image=None):
+    def get_resolution(self, width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar, image=None, custom_aspect_ratios=""):
         if image is not None:
             # image is [B, H, W, C]
             B, H, W, C = image.shape
             width, height = W, H
 
-        w, h, ar = apply_resolution_logic(width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar)
+        w, h, ar = apply_resolution_logic(width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar, custom_aspect_ratios)
         return w, h
 
 
