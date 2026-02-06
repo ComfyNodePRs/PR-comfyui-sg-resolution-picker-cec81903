@@ -53,11 +53,34 @@ def snap_resolution(width, height, snap):
     
     return int(snap_w), int(snap_h)
 
-def apply_resolution_logic(width, height, snap, enable_snap, target_res, enable_target_res, aspect_ratio="1:1", enable_aspect_ratio=False):
+def find_closest_aspect_ratio(width, height):
+    if height == 0:
+        return 1.0, "1:1"
+    
+    current_ratio = width / height
+    closest_ratio = 1.0
+    closest_name = "1:1"
+    min_diff = float("inf")
+    
+    for ar_str in ASPECT_RATIOS:
+        ratio = parse_aspect_ratio(ar_str)
+        diff = abs(current_ratio - ratio)
+        if diff < min_diff:
+            min_diff = diff
+            closest_ratio = ratio
+            closest_name = ar_str
+            
+    return closest_ratio, closest_name
+
+def apply_resolution_logic(width, height, snap, enable_snap, target_res, enable_target_res, aspect_ratio="1:1", enable_aspect_ratio=False, pick_closest_ar=False):
     w, h = width, height
+    ar_name = aspect_ratio
     
     if enable_aspect_ratio:
-        ratio = parse_aspect_ratio(aspect_ratio)
+        if pick_closest_ar:
+            ratio, ar_name = find_closest_aspect_ratio(w, h)
+        else:
+            ratio = parse_aspect_ratio(aspect_ratio)
         # Force height based on width and ratio
         h = int(w / ratio)
         
@@ -65,7 +88,8 @@ def apply_resolution_logic(width, height, snap, enable_snap, target_res, enable_
         w, h = scale_to_megapixels(w, h, target_res)
     if enable_snap and snap is not None:
         w, h = snap_resolution(w, h, snap)
-    return int(w), int(h)
+    
+    return int(w), int(h), ar_name
 
 @PromptServer.instance.routes.post("/sg/process-resolution")
 async def api_process_resolution(request):
@@ -78,10 +102,11 @@ async def api_process_resolution(request):
     do_scale = json_data.get("do_scale", False)
     do_snap = json_data.get("do_snap", False)
     do_ar = json_data.get("do_ar", False)
+    pick_closest_ar = json_data.get("pick_closest_ar", False)
     
     if width is not None and height is not None:
-        w, h = apply_resolution_logic(width, height, snap, do_snap, target_mp, do_scale, aspect_ratio, do_ar)
-        return web.json_response({"width": w, "height": h})
+        w, h, ar = apply_resolution_logic(width, height, snap, do_snap, target_mp, do_scale, aspect_ratio, do_ar, pick_closest_ar)
+        return web.json_response({"width": w, "height": h, "aspect_ratio": ar})
     return web.Response(status=400)
 
 class SG_ResolutionPicker:
@@ -100,6 +125,7 @@ class SG_ResolutionPicker:
                 "enable_target_resolution": (IO.BOOLEAN, {"default": False}),
                 "aspect_ratio": (ASPECT_RATIOS, {"default": "1:1"}),
                 "enable_aspect_ratio": (IO.BOOLEAN, {"default": False}),
+                "pick_closest_ar": (IO.BOOLEAN, {"default": False}),
             },
             "optional": {
                 "image": ("IMAGE",),
@@ -111,13 +137,15 @@ class SG_ResolutionPicker:
     FUNCTION = "get_resolution"
     CATEGORY = "SGNodes/Utilities"
 
-    def get_resolution(self, width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, image=None):
+    def get_resolution(self, width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar, image=None):
         if image is not None:
             # image is [B, H, W, C]
             B, H, W, C = image.shape
             width, height = W, H
 
-        return apply_resolution_logic(width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio)
+        w, h, ar = apply_resolution_logic(width, height, snap, enable_snap, target_resolution, enable_target_resolution, aspect_ratio, enable_aspect_ratio, pick_closest_ar)
+        return w, h
+
 
 NODE_CLASS_MAPPINGS = {
     "SG_ResolutionPicker": SG_ResolutionPicker

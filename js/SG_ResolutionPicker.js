@@ -11,6 +11,7 @@ app.registerExtension({
             const enableSnapWidget = node.widgets.find(w => w.name === "enable_snap");
             const enableTargetResWidget = node.widgets.find(w => w.name === "enable_target_resolution");
             const enableARWidget = node.widgets.find(w => w.name === "enable_aspect_ratio");
+            const pickClosestARWidget = node.widgets.find(w => w.name === "pick_closest_ar");
 
             const isActive = (n) => n.mode !== MODE_NEVER && n.mode !== MODE_BYPASS;
 
@@ -35,6 +36,7 @@ app.registerExtension({
                 const snapWidget = node.widgets.find(w => w.name === "snap");
                 const targetMPWidget = node.widgets.find(w => w.name === "target_resolution");
                 const arWidget = node.widgets.find(w => w.name === "aspect_ratio");
+                const pickClosestActualWidget = node.widgets.find(w => w.name === "pick_closest_ar");
 
                 if (widthWidget && heightWidget) {
                     let width = widthWidget.value;
@@ -62,7 +64,8 @@ app.registerExtension({
                                 aspect_ratio: arWidget ? arWidget.value : "1:1",
                                 do_scale: finalScale,
                                 do_snap: finalSnap,
-                                do_ar: finalAR
+                                do_ar: finalAR,
+                                pick_closest_ar: pickClosestActualWidget ? pickClosestActualWidget.value : false
                             }),
                             headers: {
                                 "Content-Type": "application/json"
@@ -73,6 +76,9 @@ app.registerExtension({
                             const data = await response.json();
                             widthWidget.value = data.width;
                             heightWidget.value = data.height;
+                            if (arWidget && data.aspect_ratio) {
+                                arWidget.value = data.aspect_ratio;
+                            }
                             node.setDirtyCanvas(true);
                         }
                     } catch (error) {
