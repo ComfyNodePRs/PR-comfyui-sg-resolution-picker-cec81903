@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-sg-resolution-picker"
+description = "A powerful resolution picker node for ComfyUI with auto-snapping, aspect ratio locking, and megapixels scaling."
+version = "1.0.0"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/sebagallo/comfyui-sg-resolution-picker"
+
+[tool.comfy]
+PublisherId = "sebagallo"
+DisplayName = "comfyui-sg-resolution-picker"
+Icon = "https://raw.githubusercontent.com/sebagallo/comfyui-sg-resolution-picker/master/assets/icon.png"
